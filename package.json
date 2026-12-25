@@ -1,0 +1,17 @@
+{
+  "name": "tweet-reader-mcp",
+  "version": "1.0.0",
+  "description": "MCP server that reads X (Twitter) links: threads, articles, photos and video frames. No API key, no login, no browser.",
+  "type": "module",
+  "bin": "server.mjs",
+  "files": ["server.mjs", "lib.mjs"],
+  "scripts": { "test": "node --test" },
+  "engines": { "node": ">=20" },
+  "keywords": ["mcp", "twitter", "x", "tweet", "claude"],
+  "repository": "github:Lufi3x/tweet-reader-mcp",
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  }
+}
