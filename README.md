@@ -47,7 +47,7 @@ Then paste a link: *"What does this say? https://x.com/jack/status/20"*
 
 ## Privacy
 
-Tweets come from the free public [FxTwitter API](https://docs.fxembed.com/api/introduction), so that service sees the ID of each tweet you read. Images and videos are downloaded directly from X. Nothing else is sent anywhere.
+Tweets come from the free public [FxTwitter API](https://docs.fxembed.com/api/introduction), so that service sees the ID of each tweet you read. Images and videos are downloaded directly from X. If FxTwitter is down, the server asks X's own embed endpoint instead, which returns only the tweet's text. Nothing else is sent anywhere.
 
 This is an unofficial project, not affiliated with X or FxEmbed. Thanks to the [FxEmbed](https://github.com/FxEmbed/FxEmbed) team for the API.
 

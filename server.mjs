@@ -20,10 +20,11 @@ server.registerTool(
     annotations: { readOnlyHint: true, openWorldHint: true },
   },
   async ({ url, replies: withReplies }) => {
-    const { thread, replies } = await fetchTweet(tweetId(url), withReplies);
+    const { thread, replies, textOnly } = await fetchTweet(tweetId(url), withReplies);
     const { images, total } = await loadImages(thread);
     const parts = thread.map(tweetToMarkdown);
     if (replies.length) parts.push(`# Replies\n\n${replies.map(tweetToMarkdown).join("\n\n---\n\n")}`);
+    if (textOnly) parts.push("(FxTwitter is unavailable, so this is only the tweet's text from X's embed service. It may be cut short, and any thread, article, media or replies are missing.)");
     if (images.length < total) parts.push(`(${images.length} of ${total} images attached; the rest are linked above.)`);
     return { content: [{ type: "text", text: parts.join("\n\n---\n\n") }, ...images] };
   },

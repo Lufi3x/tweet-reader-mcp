@@ -55,7 +55,7 @@ const mp4 = (video, maxBitrate) => {
 export function tweetToMarkdown(t) {
   if (t.type === "tombstone") return `[${t.message}]`;
   const stats = ["likes", "reposts", "replies", "views"].filter((k) => t[k] != null).map((k) => `${t[k]} ${k}`).join(", ");
-  const out = [`**${t.author.name}** (@${t.author.screen_name}), ${t.created_at}\n${t.url}\n${stats}`];
+  const out = [`**${t.author.name}** (@${t.author.screen_name}), ${t.created_at}\n${t.url}${stats && `\n${stats}`}`];
   if (t.replying_to) out.push(`Replying to @${t.replying_to.screen_name}: https://x.com/i/status/${t.replying_to.status}`);
   if (t.text) out.push(t.text);
   if (t.article) out.push(articleToMarkdown(t.article));
@@ -70,16 +70,51 @@ export function tweetToMarkdown(t) {
   return out.join("\n\n");
 }
 
-export async function fetchTweet(id, withReplies) {
+async function fromFxTwitter(id, withReplies) {
   const res = await fetch(`${API}/${withReplies ? "conversation" : "thread"}/${id}`, {
     headers: { "User-Agent": "tweet-reader-mcp" },
     signal: AbortSignal.timeout(20_000),
   });
-  if (res.status === 404) throw new Error("Tweet not found: it was deleted, is private, or needs a login to view.");
-  if (!res.ok) throw new Error(`FxTwitter answered HTTP ${res.status}. Try again in a minute.`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = await res.json();
-  const thread = data.thread?.length ? data.thread : [data.status];
-  return { thread, replies: data.replies ?? [] };
+  return { thread: data.thread?.length ? data.thread : [data.status], replies: data.replies ?? [] };
+}
+
+const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', nbsp: " ", mdash: "—" };
+
+export function oembedToTweet({ url, author_name, author_url, html }) {
+  const plain = (s) =>
+    s.replace(/<br\s*\/?>/g, "\n").replace(/<[^>]+>/g, "")
+      .replace(/&(?:#(\d+)|(\w+));/g, (all, code, name) => (code ? String.fromCodePoint(code) : ENTITIES[name] ?? all));
+  return {
+    url,
+    author: { name: author_name, screen_name: author_url.split("/").pop() },
+    created_at: plain(html.match(/<a [^>]*>([^<]*)<\/a><\/blockquote>/)?.[1] ?? ""),
+    text: plain(html.match(/<p[^>]*>(.*?)<\/p>/s)?.[1] ?? ""),
+  };
+}
+
+// X's official embed endpoint: text only, but it does not depend on FxTwitter.
+async function fromOembed(id) {
+  const res = await fetch(`https://publish.x.com/oembed?omit_script=1&url=https://x.com/i/status/${id}`, { signal: AbortSignal.timeout(20_000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return { thread: [oembedToTweet(await res.json())], replies: [], textOnly: true };
+}
+
+export async function fetchTweet(id, withReplies) {
+  let result;
+  try {
+    result = await fromFxTwitter(id, withReplies);
+  } catch (fx) {
+    try {
+      return await fromOembed(id);
+    } catch (x) {
+      throw new Error(`Could not read the tweet. FxTwitter: ${fx.message}. X: ${x.message}.`);
+    }
+  }
+  if (!result) throw new Error("Tweet not found: it was deleted, is private, or needs a login to view.");
+  return result;
 }
 
 const image = (buffer) => ({ type: "image", data: buffer.toString("base64"), mimeType: "image/jpeg" });

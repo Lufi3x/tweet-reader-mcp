@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { articleToMarkdown, isXMedia, tweetId, tweetToMarkdown } from "./lib.mjs";
+import { articleToMarkdown, fetchTweet, isXMedia, tweetId, tweetToMarkdown } from "./lib.mjs";
 
 test("finds the tweet ID in any link shape", () => {
   const link = "https://x.com/jack/status/20?s=20";
@@ -37,4 +37,23 @@ test("renders article links, lists and images", () => {
 test("survives a deleted quoted tweet", () => {
   const md = tweetToMarkdown({ author: { name: "A", screen_name: "a" }, created_at: "now", url: "u", text: "hi", quote: { type: "tombstone", message: "Deleted" } });
   assert.match(md, /> \[Deleted\]/);
+});
+
+test("falls back to X's embed endpoint only when FxTwitter is down", async (t) => {
+  const embed = {
+    url: "https://x.com/a/status/20",
+    author_name: "A",
+    author_url: "https://x.com/a",
+    html: '<blockquote class="twitter-tweet"><p lang="en">it&#39;s &lt;b&gt;<br><a href="https://t.co/x">link</a></p>&mdash; A (@a) <a href="https://x.com/a/status/20">March 21, 2006</a></blockquote>',
+  };
+  let fxStatus = 503;
+  t.mock.method(globalThis, "fetch", async (url) =>
+    url.startsWith("https://publish.x.com/") ? Response.json(embed) : new Response("", { status: fxStatus }));
+
+  const { thread, textOnly } = await fetchTweet("20");
+  assert.ok(textOnly);
+  assert.equal(tweetToMarkdown(thread[0]), "**A** (@a), March 21, 2006\nhttps://x.com/a/status/20\n\nit's <b>\nlink");
+
+  fxStatus = 404;
+  await assert.rejects(fetchTweet("20"), /not found/);
 });
